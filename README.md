@@ -52,13 +52,16 @@ uvicorn gateway.app:app --host 0.0.0.0 --port 8000 --no-access-log
 
 A `Dockerfile` is included. Put the server behind HTTPS.
 
+For a temporary live sign-in test from claude.ai in a GitHub Codespace (fictional data),
+see `scripts/live_test.sh`; `scripts/check_idp.py` checks the identity provider's metadata.
+
 ## Tests
 
 ```bash
 python -m pytest -q
 ```
 
-42 tests run against a real, throwaway Postgres cluster (`PG_BIN` points to the Postgres
+43 tests run against a real, throwaway Postgres cluster (`PG_BIN` points to the Postgres
 binaries; database tests are skipped if none are found): token checks (wrong audience,
 issuer, expiry, forged `alg=none` and HS256 key-confusion tokens), scopes, masking,
 validation, pagination, the database role's missing write rights, the read-only

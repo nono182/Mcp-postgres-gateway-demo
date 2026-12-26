@@ -19,8 +19,14 @@ import logging
 import os
 from collections.abc import Mapping
 
+from mcp.server.auth.routes import (
+    build_resource_metadata_url,
+    create_protected_resource_routes,
+)
 from mcp.server.auth.settings import AuthSettings
 from mcp.server.transport_security import TransportSecuritySettings
+from pydantic import AnyHttpUrl
+from starlette.applications import Starlette
 
 from .auth import ALL_SCOPES, SCOPE_READ, JWTVerifier
 from .db import Database
@@ -34,6 +40,23 @@ def _require(environ: Mapping[str, str], name: str) -> str:
     if not value:
         raise RuntimeError(f"{name} is required")
     return value
+
+
+def advertise_scopes(app: Starlette, public_url: str, issuer: str) -> None:
+    """List every scope in the protected-resource metadata, not only the mandatory one.
+
+    The SDK publishes `required_scopes` there. MCP clients request what this document lists,
+    so with `db:read` alone nobody could ever obtain `orders:request` or `pii:read`.
+    Listing a scope grants nothing: the IdP only issues the ones the user is entitled to.
+    """
+    resource = AnyHttpUrl(public_url)
+    path = build_resource_metadata_url(resource).path
+    positions = [i for i, r in enumerate(app.router.routes) if getattr(r, "path", None) == path]
+    if len(positions) != 1:
+        raise RuntimeError(f"expected one metadata route at {path}, found {len(positions)}")
+    app.router.routes[positions[0]] = create_protected_resource_routes(
+        resource_url=resource, authorization_servers=[AnyHttpUrl(issuer)],
+        scopes_supported=ALL_SCOPES)[0]
 
 
 def build_app(environ: Mapping[str, str] = os.environ, *, verifier=None):
@@ -61,9 +84,10 @@ def build_app(environ: Mapping[str, str] = os.environ, *, verifier=None):
                            "set LOCAL=1 only for a local run.")
 
     server = create_server(db, auth=auth, token_verifier=verifier)
-    return server.streamable_http_app(stateless_http=True, json_response=True,
-                                      transport_security=security)
+    app = server.streamable_http_app(stateless_http=True, json_response=True,
+                                     transport_security=security)
+    advertise_scopes(app, public_url, issuer)
+    return app
 
 
-SCOPES_SUPPORTED = ALL_SCOPES
 app = build_app() if os.environ.get("DATABASE_URL") else None
