@@ -6,8 +6,7 @@ AI can only read what that person's access allows, every call is audited, and an
 waits for a human to approve it.
 
 This is a technical demonstration with fictional data, not a turnkey product. It shows
-the pattern I deliver to clients, adapted each time to their schema, identity provider and
-hosting.
+a pattern that can be adapted to a client's schema and workflow.
 
 ## What it shows
 
